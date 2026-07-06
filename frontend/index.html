@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ShopAlpha — Browse premium products at great prices. Electronics, furniture, sports gear and more." />
+  <title>ShopAlpha — Premium E-commerce Store</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <section class="hero">
+    <h1>Discover Premium Products</h1>
+    <p>Shop the latest electronics, accessories, and lifestyle products at unbeatable prices.</p>
+    <a href="#products" class="btn btn-primary">Shop Now →</a>
+  </section>
+
+  <div class="filters" id="filters-bar">
+    <div class="filter-chips" id="category-chips">
+      <button class="chip active" data-cat="All">All</button>
+    </div>
+    <div class="filter-right">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Search products..." />
+      </div>
+      <select id="sort-select">
+        <option value="">Sort: Default</option>
+        <option value="price_asc">Price: Low to High</option>
+        <option value="price_desc">Price: High to Low</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="container" id="products">
+    <div class="products-grid" id="products-grid">
+      <!-- Products loaded here -->
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/utils.js"></script>
+  <script>
+    let allCategories = [];
+    let currentFilters = { category: 'All', search: '', sort: '' };
+
+    async function init() {
+      renderNavbar('home');
+      await loadCategories();
+      await loadProducts();
+      bindEvents();
+    }
+
+    async function loadCategories() {
+      try {
+        allCategories = await api.getCategories();
+        const chips = document.getElementById('category-chips');
+        chips.innerHTML = allCategories.map(cat =>
+          `<button class="chip ${cat === 'All' ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
+        ).join('');
+        chips.querySelectorAll('.chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            chips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            currentFilters.category = chip.dataset.cat;
+            loadProducts();
+          });
+        });
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadProducts() {
+      const grid = document.getElementById('products-grid');
+      grid.innerHTML = Array(8).fill(`<div class="skeleton" style="height:380px;border-radius:20px"></div>`).join('');
+
+      const params = {};
+      if (currentFilters.category !== 'All') params.category = currentFilters.category;
+      if (currentFilters.search) params.search = currentFilters.search;
+      if (currentFilters.sort) params.sort = currentFilters.sort;
+
+      try {
+        const products = await api.getProducts(params);
+        if (!products.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">📦</div><h3>No products found</h3><p>Try adjusting your filters</p></div>`;
+          return;
+        }
+        grid.innerHTML = products.map(p => renderProductCard(p)).join('');
+        grid.querySelectorAll('.product-card').forEach(card => {
+          card.addEventListener('click', () => {
+            window.location.href = `/product.html?id=${card.dataset.id}`;
+          });
+        });
+        grid.querySelectorAll('.btn-add-cart').forEach(btn => {
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!auth.isLoggedIn()) { showToast('Please login to add items to cart', 'error'); return; }
+            btn.disabled = true;
+            btn.textContent = 'Adding...';
+            try {
+              await api.addToCart(parseInt(btn.dataset.id), 1);
+              showToast('Added to cart!', 'success');
+              updateCartCount();
+            } catch (err) { showToast(err.message, 'error'); }
+            finally { btn.disabled = false; btn.textContent = '+ Cart'; }
+          });
+        });
+      } catch (e) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">⚠️</div><h3>Failed to load products</h3></div>`;
+      }
+    }
+
+    function renderProductCard(p) {
+      const stockClass = p.stock === 0 ? 'out' : p.stock < 10 ? 'low' : '';
+      const stockText = p.stock === 0 ? 'Out of Stock' : p.stock < 10 ? `Only ${p.stock} left` : 'In Stock';
+      return `
+        <div class="product-card" data-id="${p.id}">
+          <div class="product-image-wrap">
+            <img class="product-image" src="${p.image_url}" alt="${p.name}" loading="lazy" />
+            <span class="product-badge">${p.category}</span>
+          </div>
+          <div class="product-info">
+            <div class="product-category">${p.category}</div>
+            <div class="product-name">${p.name}</div>
+            <div class="product-description">${p.description}</div>
+            <div class="product-footer">
+              <span class="product-price">$${p.price.toFixed(2)}</span>
+              <span class="product-stock ${stockClass}">${stockText}</span>
+            </div>
+            <button class="btn btn-primary btn-sm btn-add-cart" data-id="${p.id}" ${p.stock === 0 ? 'disabled' : ''}>
+              ${p.stock === 0 ? 'Out of Stock' : '+ Cart'}
+            </button>
+          </div>
+        </div>`;
+    }
+
+    function bindEvents() {
+      let searchTimer;
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          currentFilters.search = e.target.value;
+          loadProducts();
+        }, 400);
+      });
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        currentFilters.sort = e.target.value;
+        loadProducts();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

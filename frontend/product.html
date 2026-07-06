@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Detail — ShopAlpha</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="container" id="main-content">
+    <div class="skeleton" style="height:500px;border-radius:20px;margin-top:1rem"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/utils.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const productId = params.get('id');
+    let currentProduct = null;
+
+    async function init() {
+      renderNavbar();
+      if (!productId) { window.location.href = '/'; return; }
+      await loadProduct();
+    }
+
+    async function loadProduct() {
+      try {
+        currentProduct = await api.getProduct(productId);
+        renderProduct(currentProduct);
+      } catch (e) {
+        document.getElementById('main-content').innerHTML = `
+          <div class="empty-state" style="margin-top:3rem">
+            <div class="icon">⚠️</div>
+            <h3>Product not found</h3>
+            <a href="/" class="btn btn-primary" style="margin-top:1rem">Back to Shop</a>
+          </div>`;
+      }
+    }
+
+    function renderProduct(p) {
+      const stockClass = p.stock === 0 ? 'out' : p.stock < 10 ? 'low' : '';
+      const stockText = p.stock === 0 ? 'Out of Stock' : p.stock < 10 ? `Only ${p.stock} left` : '✅ In Stock';
+      document.title = `${p.name} — ShopAlpha`;
+      document.getElementById('main-content').innerHTML = `
+        <div style="padding:1rem 0 0.5rem">
+          <a href="/" style="color:var(--text-muted);font-size:0.9rem">← Back to Products</a>
+        </div>
+        <div class="product-detail">
+          <div>
+            <img class="product-detail-img" src="${p.image_url}" alt="${p.name}" />
+          </div>
+          <div class="product-detail-info">
+            <div class="product-detail-category">${p.category}</div>
+            <h1 class="product-detail-name">${p.name}</h1>
+            <div class="product-detail-price">$${p.price.toFixed(2)}</div>
+            <p class="product-detail-desc">${p.description}</p>
+            <div class="product-stock ${stockClass}" style="font-size:0.95rem;font-weight:600">${stockText}</div>
+            ${p.stock > 0 ? `
+              <div class="qty-row">
+                <label style="text-transform:none;font-size:0.95rem">Quantity:</label>
+                <div class="qty-selector">
+                  <button class="qty-btn" id="qty-dec">−</button>
+                  <span class="qty-value" id="qty-val">1</span>
+                  <button class="qty-btn" id="qty-inc">+</button>
+                </div>
+                <button class="btn btn-primary" id="add-to-cart-btn">🛒 Add to Cart</button>
+              </div>
+            ` : ''}
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+              <a href="/cart.html" class="btn btn-secondary">View Cart</a>
+              <a href="/" class="btn btn-secondary">Continue Shopping</a>
+            </div>
+          </div>
+        </div>`;
+
+      if (p.stock > 0) {
+        let qty = 1;
+        document.getElementById('qty-dec').onclick = () => { if (qty > 1) { qty--; document.getElementById('qty-val').textContent = qty; } };
+        document.getElementById('qty-inc').onclick = () => { if (qty < p.stock) { qty++; document.getElementById('qty-val').textContent = qty; } };
+        document.getElementById('add-to-cart-btn').onclick = async () => {
+          if (!auth.isLoggedIn()) { showToast('Please login to add items to cart', 'error'); return; }
+          const btn = document.getElementById('add-to-cart-btn');
+          btn.disabled = true; btn.textContent = 'Adding...';
+          try {
+            await api.addToCart(p.id, qty);
+            showToast('Added to cart!', 'success');
+            updateCartCount();
+          } catch (err) { showToast(err.message, 'error'); }
+          finally { btn.disabled = false; btn.innerHTML = '🛒 Add to Cart'; }
+        };
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

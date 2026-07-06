@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — ShopAlpha</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="container">
+    <h1 class="section-title">My <span>Orders</span></h1>
+    <div id="orders-list"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/utils.js"></script>
+  <script>
+    async function init() {
+      if (!auth.requireAuth()) return;
+      renderNavbar('orders');
+      await loadOrders();
+    }
+
+    async function loadOrders() {
+      const list = document.getElementById('orders-list');
+      list.innerHTML = Array(3).fill(`<div class="skeleton" style="height:120px;border-radius:20px;margin-bottom:1rem"></div>`).join('');
+      try {
+        const orders = await api.getOrders();
+        if (!orders.length) {
+          list.innerHTML = `<div class="empty-state"><div class="icon">📦</div><h3>No orders yet</h3><p>Start shopping to place your first order</p><a href="/" class="btn btn-primary" style="margin-top:1rem">Shop Now</a></div>`;
+          return;
+        }
+        list.innerHTML = orders.map(o => `
+          <div class="order-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+              <div>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.25rem">Order #${o.id}</div>
+                <div style="font-weight:700;font-size:1rem">${new Date(o.created_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })}</div>
+              </div>
+              <span class="order-status status-${o.status}">${o.status.charAt(0).toUpperCase() + o.status.slice(1)}</span>
+              <div style="text-align:right">
+                <div style="font-size:0.85rem;color:var(--text-muted)">${o.item_count} item${o.item_count > 1 ? 's' : ''}</div>
+                <div style="font-size:1.3rem;font-weight:800;color:var(--primary-light)">$${o.total.toFixed(2)}</div>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-muted);max-width:250px">📍 ${o.shipping_address}</div>
+            </div>
+          </div>`).join('');
+      } catch (e) {
+        list.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><h3>${e.message}</h3></div>`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

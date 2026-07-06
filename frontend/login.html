@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Login to ShopAlpha to access your shopping cart and orders." />
+  <title>Login — ShopAlpha</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-logo">ShopAlpha</div>
+      <p class="auth-subtitle">Sign in to your account</p>
+      <form id="login-form" class="auth-form">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Your password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">Sign In</button>
+        <div id="error-msg" style="color:var(--danger);text-align:center;font-size:0.9rem;display:none"></div>
+      </form>
+      <div class="auth-switch">
+        Don't have an account? <a href="/register.html">Register here</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/utils.js"></script>
+  <script>
+    auth.redirectIfLoggedIn();
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      btn.disabled = true; btn.textContent = 'Signing in...';
+
+      try {
+        const data = await api.login(
+          document.getElementById('email').value,
+          document.getElementById('password').value
+        );
+        auth.login(data.token, data.user);
+        showToast('Welcome back, ' + data.user.name + '!', 'success');
+        setTimeout(() => window.location.href = '/', 800);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false; btn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
